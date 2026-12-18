@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Plus, Stethoscope } from "lucide-react";
-import { apiGet, apiPatch, apiPost, ApiError } from "@/lib/api";
-import { inr, WEEKDAY_LABELS_FALLBACK } from "@/lib/doctorLabels";
+import { Plus, Stethoscope, X } from "lucide-react";
+import { apiGet, apiPatch, apiPost, errorMessage } from "@/lib/api";
+import { WEEKDAY_LABELS_FALLBACK } from "@/lib/doctorLabels";
+import { inr } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,18 +18,35 @@ import { PageHeader } from "@/components/admin/AdminShell";
 import type { Doctor, ScheduleIn } from "@/lib/types";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-type Draft = { enabled: boolean; start: string; end: string };
+// A day is "open" when it has at least one shift; clinics commonly split a day (morning + evening).
+type Shift = { start: string; end: string };
+type Draft = Shift[];
+
+const DEFAULT_SHIFT: Shift = { start: "09:00", end: "13:00" };
 
 function emptyDrafts(): Draft[] {
-  return WEEKDAYS.map(() => ({ enabled: false, start: "09:00", end: "13:00" }));
+  return WEEKDAYS.map(() => []);
 }
 
 function draftsOf(doc: Doctor): Draft[] {
   const drafts = emptyDrafts();
-  for (const s of doc.schedules) {
-    drafts[s.weekday] = { enabled: true, start: s.start_time, end: s.end_time };
+  for (const s of [...doc.schedules].sort((a, b) => a.start_time.localeCompare(b.start_time))) {
+    drafts[s.weekday].push({ start: s.start_time, end: s.end_time });
   }
   return drafts;
+}
+
+/** First problem with the editor state, or null. Mirrors the server rules (the server re-checks). */
+function scheduleProblem(drafts: Draft[]): string | null {
+  for (let i = 0; i < drafts.length; i++) {
+    const shifts = [...drafts[i]].sort((a, b) => a.start.localeCompare(b.start));
+    for (let j = 0; j < shifts.length; j++) {
+      if (!shifts[j].start || !shifts[j].end) return `${WEEKDAYS[i]}: enter both start and end times`;
+      if (shifts[j].end <= shifts[j].start) return `${WEEKDAYS[i]}: a shift must end after it starts`;
+      if (j > 0 && shifts[j].start < shifts[j - 1].end) return `${WEEKDAYS[i]}: shifts overlap`;
+    }
+  }
+  return null;
 }
 
 export default function AdminDoctors() {
@@ -132,19 +150,22 @@ export default function AdminDoctors() {
 }
 
 function DoctorDialog({ doctor, onClose }: { doctor: Doctor | null; onClose: () => void }) {
+  const qc = useQueryClient();
   const [name, setName] = useState(doctor?.name ?? "");
   const [specialty, setSpecialty] = useState(doctor?.specialty ?? "");
   const [qualification, setQualification] = useState(doctor?.qualification ?? "");
   const [fee, setFee] = useState(String(doctor?.consultation_fee ?? 600));
   const [drafts, setDrafts] = useState<Draft[]>(doctor ? draftsOf(doctor) : emptyDrafts());
   const [busy, setBusy] = useState(false);
+  const problem = scheduleProblem(drafts);
+  const setDay = (i: number, fn: (d: Draft) => Draft) =>
+    setDrafts((ds) => ds.map((d, j) => (j === i ? fn(d) : d)));
 
   async function save() {
     setBusy(true);
-    const schedules: ScheduleIn[] = drafts
-      .map((d, i) => ({ weekday: i, ...d }))
-      .filter((d) => d.enabled)
-      .map(({ weekday, start, end }) => ({ weekday, start_time: start, end_time: end }));
+    const schedules: ScheduleIn[] = drafts.flatMap((shifts, weekday) =>
+      shifts.map((s) => ({ weekday, start_time: s.start, end_time: s.end }))
+    );
     try {
       if (doctor) {
         await apiPatch(`/admin/doctors/${doctor.id}`, {
@@ -157,9 +178,10 @@ function DoctorDialog({ doctor, onClose }: { doctor: Doctor | null; onClose: () 
         });
         toast.success(`${name} added to the roster`);
       }
+      qc.invalidateQueries({ queryKey: ["admin", "doctors"] });
       onClose();
     } catch (err) {
-      toast.error(err instanceof ApiError ? String(err.body?.detail ?? "Save failed") : "Backend unreachable");
+      toast.error(errorMessage(err, "Save failed"));
     } finally {
       setBusy(false);
     }
@@ -193,38 +215,68 @@ function DoctorDialog({ doctor, onClose }: { doctor: Doctor | null; onClose: () 
         <div className="space-y-1.5">
           <Label>Weekly OPD schedule (30-minute slots)</Label>
           <div className="space-y-1.5" data-testid="doctor-schedule-editor">
-            {drafts.map((d, i) => (
-              <div key={i} className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] px-2.5 py-1.5">
-                <Checkbox
-                  checked={d.enabled}
-                  onCheckedChange={(v) => setDrafts((ds) => ds.map((x, j) => (j === i ? { ...x, enabled: v === true } : x)))}
-                  data-testid={`schedule-day-${WEEKDAYS[i].toLowerCase()}`}
-                />
-                <span className="w-9 text-xs font-semibold text-slate-700">{WEEKDAYS[i]}</span>
-                <Input
-                  type="time"
-                  value={d.start}
-                  disabled={!d.enabled}
-                  onChange={(e) => setDrafts((ds) => ds.map((x, j) => (j === i ? { ...x, start: e.target.value } : x)))}
-                  className="h-8 w-28"
-                  data-testid={`schedule-start-${WEEKDAYS[i].toLowerCase()}`}
-                />
-                <span className="text-xs text-slate-400">to</span>
-                <Input
-                  type="time"
-                  value={d.end}
-                  disabled={!d.enabled}
-                  onChange={(e) => setDrafts((ds) => ds.map((x, j) => (j === i ? { ...x, end: e.target.value } : x)))}
-                  className="h-8 w-28"
-                  data-testid={`schedule-end-${WEEKDAYS[i].toLowerCase()}`}
-                />
+            {drafts.map((shifts, i) => (
+              <div key={i} className="rounded-lg border border-[#E2E8F0] px-2.5 py-1.5">
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    checked={shifts.length > 0}
+                    onCheckedChange={(v) => setDay(i, () => (v === true ? [{ ...DEFAULT_SHIFT }] : []))}
+                    data-testid={`schedule-day-${WEEKDAYS[i].toLowerCase()}`}
+                  />
+                  <span className="w-9 text-xs font-semibold text-slate-700">{WEEKDAYS[i]}</span>
+                  {shifts.length === 0 && <span className="text-xs text-slate-400">Closed</span>}
+                  {shifts.length > 0 && (
+                    <button
+                      type="button"
+                      className="ml-auto text-[11px] font-semibold text-sky-700 hover:underline"
+                      onClick={() => setDay(i, (d) => [...d, { start: "16:00", end: "19:00" }])}
+                      data-testid={`schedule-add-shift-${WEEKDAYS[i].toLowerCase()}`}
+                    >
+                      + Add shift
+                    </button>
+                  )}
+                </div>
+                {shifts.map((sh, k) => {
+                  const suffix = k === 0 ? "" : `-${k + 1}`;
+                  return (
+                    <div key={k} className="mt-1.5 flex items-center gap-2 pl-6">
+                      <Input
+                        type="time"
+                        value={sh.start}
+                        onChange={(e) => setDay(i, (d) => d.map((x, j) => (j === k ? { ...x, start: e.target.value } : x)))}
+                        className="h-8 w-28"
+                        data-testid={`schedule-start-${WEEKDAYS[i].toLowerCase()}${suffix}`}
+                      />
+                      <span className="text-xs text-slate-400">to</span>
+                      <Input
+                        type="time"
+                        value={sh.end}
+                        onChange={(e) => setDay(i, (d) => d.map((x, j) => (j === k ? { ...x, end: e.target.value } : x)))}
+                        className="h-8 w-28"
+                        data-testid={`schedule-end-${WEEKDAYS[i].toLowerCase()}${suffix}`}
+                      />
+                      <button
+                        type="button"
+                        aria-label={`Remove ${WEEKDAYS[i]} shift ${k + 1}`}
+                        onClick={() => setDay(i, (d) => d.filter((_, j) => j !== k))}
+                        className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
+                        data-testid={`schedule-remove-shift-${WEEKDAYS[i].toLowerCase()}${suffix}`}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             ))}
           </div>
+          {problem && (
+            <p className="text-xs font-medium text-rose-600" data-testid="schedule-problem">{problem}</p>
+          )}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose} data-testid="doctor-dialog-cancel">Cancel</Button>
-          <Button onClick={save} disabled={busy || !name.trim() || !specialty.trim()} data-testid="doctor-dialog-save">
+          <Button onClick={save} disabled={busy || !name.trim() || !specialty.trim() || !!problem} data-testid="doctor-dialog-save">
             {busy ? "Saving..." : "Save doctor"}
           </Button>
         </DialogFooter>

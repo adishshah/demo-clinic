@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion } from "motion/react";
-import { Send } from "lucide-react";
+import { RotateCcw, Send } from "lucide-react";
 import { apiPost } from "@/lib/api";
 import type { ChatCard, ChatResponse } from "@/lib/types";
 import { chatClock } from "@/lib/format";
@@ -25,16 +25,26 @@ const INTRO_TEXT =
 
 const WELCOME_QUICK = ["Book appointment", "Doctor availability", "Consultation fees", "Clinic timings", "Talk to staff"];
 
+const SESSION_KEY = "clinicflow_session_id";
+
 let nextId = 1;
 
 export default function ChatWindow({ className }: { className?: string }) {
-  const [sessionId] = useState<string>(() => {
+  const [sessionId, setSessionId] = useState<string>(() => {
     if (typeof window === "undefined") return "server";
-    const key = "clinicflow_session_id";
-    let sid = window.localStorage.getItem(key);
+    let sid: string | null = null;
+    try {
+      sid = window.localStorage.getItem(SESSION_KEY);
+    } catch {
+      /* storage blocked: fall through to an in-memory session */
+    }
     if (!sid) {
       sid = crypto.randomUUID();
-      window.localStorage.setItem(key, sid);
+      try {
+        window.localStorage.setItem(SESSION_KEY, sid);
+      } catch {
+        /* ignore */
+      }
     }
     return sid;
   });
@@ -91,6 +101,22 @@ export default function ChatWindow({ className }: { className?: string }) {
     }
   }
 
+  // Fresh conversation: a new server-side session (old flow state is abandoned) and a clean timeline.
+  function resetConversation() {
+    const sid = crypto.randomUUID();
+    try {
+      window.localStorage.setItem(SESSION_KEY, sid);
+    } catch {
+      /* ignore */
+    }
+    setSessionId(sid);
+    setMsgs([{ id: nextId++, from: "bot", text: INTRO_TEXT, ts: new Date().toISOString() }]);
+    setQuick(WELCOME_QUICK);
+    setInput("");
+    setBusy(false);
+    setTyping(false);
+  }
+
   function onPaid(card: ChatCard) {
     setMsgs((m) =>
       m.map((msg) => ({
@@ -144,9 +170,9 @@ export default function ChatWindow({ className }: { className?: string }) {
         )}
       </div>
 
-      {/* quick replies */}
-      {quick.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 border-t border-[#E9EDEF] bg-[#F0F2F5] px-3 py-2" data-testid="chat-quick-replies">
+      {/* quick replies + reset */}
+      <div className="flex items-start gap-1.5 border-t border-[#E9EDEF] bg-[#F0F2F5] px-3 py-2" data-testid="chat-quick-replies">
+        <div className="flex flex-1 flex-wrap gap-1.5">
           {quick.map((q) => (
             <button
               key={q}
@@ -159,7 +185,15 @@ export default function ChatWindow({ className }: { className?: string }) {
             </button>
           ))}
         </div>
-      )}
+        <button
+          onClick={resetConversation}
+          title="Start a new conversation"
+          data-testid="chat-reset-button"
+          className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold text-[#667781] transition-colors hover:bg-white hover:text-[#008069]"
+        >
+          <RotateCcw className="h-3 w-3" /> Reset
+        </button>
+      </div>
 
       {/* input row */}
       <form

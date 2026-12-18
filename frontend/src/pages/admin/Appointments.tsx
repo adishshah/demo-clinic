@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Eye, MoreHorizontal, XCircle, CheckCircle2, CalendarClock } from "lucide-react";
-import { apiGet, apiPost, apiPatch, ApiError } from "@/lib/api";
+import { apiGet, apiPost, apiPatch, errorMessage } from "@/lib/api";
 import { fmtDate, fmtTime, inr, STATUS_STYLES } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -60,7 +60,7 @@ export default function AdminAppointments() {
       toast.success(ok);
       refresh();
     } catch (err) {
-      toast.error(err instanceof ApiError ? String(err.body?.detail ?? "Action failed") : "Backend unreachable");
+      toast.error(errorMessage(err, "Action failed"));
     }
   }
 
@@ -284,7 +284,7 @@ function RescheduleDialog({
       toast.success(`${appt.booking_ref} moved to ${fmtDate(date)} ${fmtTime(time)}`);
       onDone();
     } catch (err) {
-      toast.error(err instanceof ApiError ? String(err.body?.detail ?? "Slot unavailable") : "Backend unreachable");
+      toast.error(errorMessage(err, "Slot unavailable"));
     }
   }
 

@@ -9,7 +9,16 @@ import { apiPost } from "@/lib/api";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { fmtDate, fmtTime, inr, STATUS_STYLES } from "@/lib/format";
-import type { Appointment, ChatCard, Doctor } from "@/lib/types";
+import type { Appointment, ChatCard } from "@/lib/types";
+
+// Shape of each entry in a "doctors" chat card (see lib/chatbot.py::_doctors_card).
+interface DoctorOption {
+  id: string;
+  name: string;
+  specialty: string;
+  qualification: string;
+  fee: number;
+}
 
 interface CardProps {
   card: ChatCard;
@@ -32,7 +41,7 @@ function StatusPill({ status }: { status: string }) {
 }
 
 function DoctorsCard({ card, onAction }: CardProps) {
-  const doctors = (card.payload.doctors as Doctor[]) ?? [];
+  const doctors = (card.payload.doctors as DoctorOption[]) ?? [];
   return (
     <div className="w-72 rounded-xl border border-[#E9EDEF] bg-white p-1 shadow-sm" data-testid="chat-card-doctors">
       {doctors.map((d, i) => (
@@ -172,7 +181,8 @@ function HandoffCard({ card }: CardProps) {
       <p className="text-xs text-[#667781]">{card.payload.phone as string}</p>
       <p className="text-xs text-[#667781]">{card.payload.hours as string}</p>
       <p className="mt-2 flex items-center gap-1 rounded-lg bg-slate-50 px-2 py-1.5 text-[11px] text-slate-500">
-        <ShieldCheck className="h-3.5 w-3.5" /> Simulated handoff - logged for the clinic team
+        <ShieldCheck className="h-3.5 w-3.5" />{" "}
+        {card.payload.queued ? "Added to the front-desk queue (demo - no real message sent)" : "Front desk details"}
       </p>
     </div>
   );

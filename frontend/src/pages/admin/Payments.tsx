@@ -31,7 +31,7 @@ export default function AdminPayments() {
     refetchInterval: 5000,
   });
 
-  const pendingTotal = (rows ?? []).filter((r) => r.status === "pending").reduce((s, r) => s + r.amount, 0);
+  const pendingTotal = (rows ?? []).filter((r) => r.status === "pending" && r.appointment_status !== "cancelled").reduce((s, r) => s + r.amount, 0);
 
   return (
     <div>
@@ -94,12 +94,18 @@ export default function AdminPayments() {
                   </TableCell>
                   <TableCell className="text-sm font-semibold text-slate-900">{inr(p.amount)}</TableCell>
                   <TableCell>
-                    <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-semibold", STATUS_STYLES[p.status])}>
-                      {p.status}
-                    </span>
+                    {p.appointment_status === "cancelled" && p.status === "pending" ? (
+                      <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500" data-testid={`payment-void-${p.reference}`}>
+                        void - cancelled
+                      </span>
+                    ) : (
+                      <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-semibold", STATUS_STYLES[p.status])}>
+                        {p.status}
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell className="text-right">
-                    {p.status === "pending" && (
+                    {p.status === "pending" && p.appointment_status !== "cancelled" && (
                       <Button
                         size="sm"
                         variant="outline"

@@ -45,3 +45,51 @@ async def aclient():
 
 
 # --- app-specific fixtures below this line ---
+import random
+from datetime import date, timedelta
+
+ADMIN_EMAIL = "admin@novacare.in"
+ADMIN_PASSWORD = "nova1234"
+
+
+@pytest.fixture
+def admin(client):
+    """Same client, signed in as the seeded demo admin (cookie session)."""
+    r = client.post("/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD})
+    assert r.status_code == 200, r.text
+    return client
+
+
+@pytest.fixture
+def doctor(client):
+    """The seeded General Physician (works Mon-Sat, two shifts a day)."""
+    docs = client.get("/doctors").json()
+    return next(d for d in docs if d["specialty"] == "General Physician")
+
+
+def fresh_phone() -> str:
+    return "9" + "".join(random.choices("0123456789", k=9))
+
+
+def free_slots(client, doctor_id: str, days_ahead: int = 2, span: int = 14) -> list[tuple[str, str]]:
+    """(date, time) pairs that are bookable right now, starting `days_ahead` days out."""
+    out = []
+    for i in range(days_ahead, days_ahead + span):
+        d = (date.today() + timedelta(days=i)).isoformat()
+        av = client.get(f"/doctors/{doctor_id}/availability", params={"date": d}).json()
+        out += [(d, s["time"]) for s in av["slots"] if s["available"]]
+    random.shuffle(out)
+    return out
+
+
+def book(client, doctor_id: str, *, name="Test Patient", phone=None, slot=None, tries=8):
+    """Book a random free slot; retries on 409 so parallel workers never make tests flaky."""
+    for _ in range(tries):
+        d, t = slot or random.choice(free_slots(client, doctor_id))
+        r = client.post("/appointments", json={
+            "patient_name": name, "phone": phone or fresh_phone(),
+            "doctor_id": doctor_id, "date": d, "time": t, "source": "web",
+        })
+        if r.status_code != 409 or slot:
+            return r
+    raise AssertionError("could not secure a free slot")

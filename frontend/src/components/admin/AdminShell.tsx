@@ -4,7 +4,9 @@ import {
   BadgeIndianRupee,
   Bell,
   CalendarDays,
+  CircleHelp,
   LayoutDashboard,
+  LifeBuoy,
   LogOut,
   RefreshCcw,
   Stethoscope,
@@ -25,6 +27,8 @@ const NAV = [
   { to: "/admin/doctors", label: "Doctors", icon: Stethoscope, testid: "admin-nav-doctors" },
   { to: "/admin/payments", label: "Payments", icon: BadgeIndianRupee, testid: "admin-nav-payments" },
   { to: "/admin/notifications", label: "Notifications", icon: Bell, testid: "admin-nav-notifications" },
+  { to: "/admin/enquiries", label: "Enquiries", icon: LifeBuoy, testid: "admin-nav-enquiries", badge: "open_handoffs" as const },
+  { to: "/admin/faqs", label: "FAQs", icon: CircleHelp, testid: "admin-nav-faqs" },
 ];
 
 export function AdminShell({ user }: { user: { name: string; email: string } }) {
@@ -58,7 +62,7 @@ export function AdminShell({ user }: { user: { name: string; email: string } }) 
           <p className="text-[11px] text-slate-400">by CengenAI &middot; NovaCare Family Clinic</p>
         </div>
         <nav className="flex-1 space-y-1">
-          {NAV.map(({ to, label, icon: Icon, end, testid }) => (
+          {NAV.map(({ to, label, icon: Icon, end, testid, badge }) => (
             <NavLink
               key={to}
               to={to}
@@ -75,6 +79,14 @@ export function AdminShell({ user }: { user: { name: string; email: string } }) 
             >
               <Icon className="h-4 w-4" />
               {label}
+              {badge && stats && stats[badge] > 0 && (
+                <span
+                  className="ml-auto rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white"
+                  data-testid={`${testid}-badge`}
+                >
+                  {stats[badge]}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>
@@ -125,7 +137,7 @@ export function AdminShell({ user }: { user: { name: string; email: string } }) 
           </div>
           {/* mobile nav */}
           <nav className="mt-3 flex gap-1 overflow-x-auto pb-1 lg:hidden">
-            {NAV.map(({ to, label, end, testid }) => (
+            {NAV.map(({ to, label, end, testid, badge }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -139,6 +151,7 @@ export function AdminShell({ user }: { user: { name: string; email: string } }) 
                 }
               >
                 {label}
+                {badge && stats && stats[badge] > 0 ? ` (${stats[badge]})` : ""}
               </NavLink>
             ))}
           </nav>

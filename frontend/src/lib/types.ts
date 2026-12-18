@@ -111,6 +111,7 @@ export interface PatientRow {
 export interface PaymentRow {
   id: string;
   appointment_ref: string;
+  appointment_status: string;
   patient_name: string;
   doctor_name: string;
   date: string;
@@ -178,6 +179,7 @@ export interface Stats {
   completed_appointments: number;
   pending_payments: number;
   pending_amount: number;
+  open_handoffs: number;
   collected_amount: number;
   patients: number;
   active_doctors: number;
@@ -193,4 +195,31 @@ export interface PublicSummary {
   services: number;
   today_appointments: number;
   ai_engine: string;
+}
+
+export interface ReminderDraft {
+  appointment_ref: string;
+  patient_name: string;
+  phone: string;
+  date: string;
+  time: string;
+  message: string;
+}
+
+export interface AdminFaq extends Faq {
+  keywords: string;
+}
+
+export interface Handoff {
+  id: string;
+  session_id: string;
+  patient_name: string | null;
+  phone: string | null;
+  kind: "requested" | "unanswered" | string;
+  message: string;
+  status: "open" | "resolved" | string;
+  resolution_note: string;
+  resolved_by: string | null;
+  created_at: string;
+  resolved_at: string | null;
 }

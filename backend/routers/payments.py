@@ -35,6 +35,7 @@ def _row(pay: ent.Payment) -> PaymentRow:
     return PaymentRow(
         id=pay.id,
         appointment_ref=appt.booking_ref,
+        appointment_status=appt.status,
         patient_name=appt.patient.name,
         doctor_name=appt.doctor.name,
         date=appt.date,

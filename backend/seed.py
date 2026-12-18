@@ -121,7 +121,7 @@ def ensure_seed_data(reset: bool = False) -> None:
 def _wipe(db: Session) -> None:
     for model in (
         ent.AppointmentEvent, ent.Notification, ent.Payment, ent.Appointment,
-        ent.ChatSession, ent.DoctorSchedule, ent.Patient, ent.Doctor,
+        ent.ChatSession, ent.HandoffRequest, ent.DoctorSchedule, ent.Patient, ent.Doctor,
         ent.Service, ent.Faq, ent.AdminUser,
     ):
         db.query(model).delete()
@@ -200,8 +200,7 @@ def _seed(db: Session) -> None:
             db.add(patient)
             db.flush()
         appt = ent.Appointment(
-            booking_ref=f"NC-{random.randint(0, 9)}{random.choice('ABCDEFGHJKMNPQRSTUVWXYZ')}"
-                        f"{random.randint(100, 999)}"[:9],
+            booking_ref=cl.unique_booking_ref(db),
             patient_id=patient.id, doctor_id=doc.id, date=date_str, time=time,
             status=status, fee=doc.consultation_fee, source=source,
         )
@@ -209,7 +208,7 @@ def _seed(db: Session) -> None:
         db.flush()
         pay = ent.Payment(
             appointment_id=appt.id, amount=appt.fee,
-            reference=f"CF-DEMO-{random.randint(100000, 999999)}",
+            reference=cl.unique_payment_ref(db),
             status=pay_status if status != "cancelled" else "pending",
         )
         if pay_status == "paid" and status != "cancelled":
@@ -235,6 +234,18 @@ def _seed(db: Session) -> None:
             message=f"Hi {appt.patient.name}, your appointment with {appt.doctor.name} on "
                     f"{appt.date} {appt.time} is CONFIRMED (Booking ID: {appt.booking_ref}).",
             status="logged - not sent",
+        ))
+    # --- front-desk queue (fictional): one open, one resolved ------------------------
+    if not db.scalars(select(ent.HandoffRequest)).first():
+        db.add(ent.HandoffRequest(
+            session_id="demo-seed-1", patient_name="Meera Nair", phone="+919845034567", kind="unanswered",
+            message="Can I bring my father's old X-ray films for the orthopedic review?",
+        ))
+        db.add(ent.HandoffRequest(
+            session_id="demo-seed-2", patient_name="Rahul Menon", phone="+919845023456", kind="requested",
+            message="I would like to speak to someone about moving my family's appointments.",
+            status="resolved", resolution_note="Called back and moved both bookings.",
+            resolved_by=DEMO_EMAIL, resolved_at=ent.utc_now(),
         ))
     db.commit()
     count = len(db.scalars(select(ent.Appointment)).all())

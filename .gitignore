@@ -86,3 +86,14 @@ android-sdk/
 
 # overlay black-box crash/user-report dumps — session data, never history
 **/.emergent/recordings/
+
+# --- ClinicFlow ---
+backend/.env
+.env
+*.db
+*.db-journal
+__pycache__/
+.pytest_cache/
+tests/node_modules/
+tests/test-results/
+tests/playwright-report/

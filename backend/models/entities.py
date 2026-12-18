@@ -201,3 +201,28 @@ class ChatSession(Base):
     phone: Mapped[str | None] = mapped_column(String(20), default=None)
     state: Mapped[str] = mapped_column(Text, default="{}")  # JSON blob, owned by lib.chatbot
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
+
+
+class HandoffRequest(Base):
+    """A patient message the assistant could not (or should not) handle - queued for staff.
+
+    kind: "requested"  - the patient asked for a person
+          "unanswered" - the question matched no FAQ / intent
+    status: open | resolved. Nothing here implies a human is online 24/7; the desk hours are
+    shown to the patient in the chat reply.
+    """
+
+    __tablename__ = "handoff_requests"
+    __table_args__ = (Index("ix_handoff_status_created", "status", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    session_id: Mapped[str] = mapped_column(String(64), index=True)
+    patient_name: Mapped[str | None] = mapped_column(String(255), default=None)
+    phone: Mapped[str | None] = mapped_column(String(20), default=None)
+    kind: Mapped[str] = mapped_column(String(20), default="requested")
+    message: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(20), default="open")
+    resolution_note: Mapped[str] = mapped_column(String(500), default="")
+    resolved_by: Mapped[str | None] = mapped_column(String(255), default=None)
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    resolved_at: Mapped[datetime | None] = mapped_column(default=None)

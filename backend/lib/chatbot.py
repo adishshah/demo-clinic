@@ -37,7 +37,7 @@ WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", 
 MONTHS = ["january", "february", "march", "april", "may", "june", "july",
           "august", "september", "october", "november", "december"]
 ESCAPES = {"menu", "stop", "start over", "never mind", "nevermind", "forget it", "exit", "no thanks"}
-REF_RE = re.compile(r"\bNC-[A-Z0-9]{6}\b", re.IGNORECASE)
+REF_RE = re.compile(r"\bNC-[A-Z0-9]{5,8}\b", re.IGNORECASE)
 PHONE_RE = re.compile(r"(\+?\d[\d\s\-]{8,14}\d)")
 
 
@@ -140,11 +140,24 @@ def _has(text: str, *words: str) -> bool:
 
 
 # ------------------------------------------------------------------ helpers
+_STOP = {"what", "when", "where", "which", "does", "have", "with", "your", "about", "there", "that",
+         "this", "from", "will", "would", "could", "should", "the", "and", "for", "are", "you", "can", "how"}
+
+
+def _tokens(text: str) -> set[str]:
+    return {t for t in re.findall(r"[a-z0-9]+", text.lower()) if len(t) > 3 and t not in _STOP}
+
+
 def _faq_answer(db: Session, low: str) -> str | None:
+    """Best FAQ for a message. Admin-set keywords weigh most; question wording is the fallback so
+    an FAQ added without keywords still works. Needs a real signal - never guesses."""
+    msg_tokens = _tokens(low)
     best, score = None, 0
     for faq in db.scalars(select(ent.Faq)):
-        s = sum(1 for kw in faq.keywords.split(",") if kw.strip() and kw.strip() in low)
-        if s > score:
+        kw_hits = sum(1 for kw in faq.keywords.split(",") if kw.strip() and kw.strip() in low)
+        overlap = len(msg_tokens & _tokens(faq.question))
+        s = kw_hits * 3 + overlap
+        if (kw_hits or overlap >= 2) and s > score:
             best, score = faq, s
     return best.answer if best else None
 
@@ -602,18 +615,22 @@ def _detect_intent(db: Session, low: str, raw: str) -> str:
     return "faq"
 
 
-def _answer_faq(db: Session, low: str) -> tuple[str, list, list]:
+def _answer_faq(db: Session, session: ent.ChatSession, raw: str, low: str) -> tuple[str, list, list]:
     ans = _faq_answer(db, low)
     if ans:
         return ans, [], ["Book appointment", "Doctor availability", "Talk to staff"]
-    engine_note = ""
-    status = ollama_status()
-    if status["available"]:
-        engine_note = " (I asked the local AI helper and it didn't have a better answer.)"
+    # No FAQ and no intent matched: never guess. Queue it for the front desk and say so plainly.
+    clinic.create_handoff(
+        db, session_id=session.id, message=raw, kind="unanswered",
+        patient_name=session.patient_name, phone=session.phone,
+    )
     return (
-        f"I'm not sure I follow.{engine_note} I can help with appointments, fees, timings, "
-        "availability and payments - or connect you to our front desk.",
-        [],
+        "I don't have a reliable answer to that, so I've passed your question to our front desk. "
+        f"They reply during desk hours ({FRONT_DESK_HOURS}); for anything urgent please call "
+        f"{CLINIC_PHONE}.\n\nIn the meantime I can help with appointments, fees, timings, "
+        "availability and payments.",
+        [{"type": "handoff", "payload": {"phone": CLINIC_PHONE, "hours": FRONT_DESK_HOURS,
+                                         "address": CLINIC_ADDRESS, "queued": True}}],
         MENU_QUICK,
     )
 
@@ -629,11 +646,11 @@ def handle_message(db: Session, session: ent.ChatSession, message: str) -> tuple
     try:
         # Escape hatch works from any state.
         if low in ESCAPES:
+            # Persisted below like every other branch (an early return here used to skip
+            # state saving - and returned the wrong tuple size, crashing the endpoint).
             state.update(_reset())
-            engine = "rules"
-            return "Okay, cleared. " + GREETING, [], MENU_QUICK
-
-        if state["flow"] == "booking":
+            reply, cards, quick = "Okay, cleared. " + GREETING, [], MENU_QUICK
+        elif state["flow"] == "booking":
             reply, cards, quick = _flow_booking(db, state, low, raw)
         elif state["flow"] == "cancel":
             reply, cards, quick = _flow_cancel(db, state, low, raw)
@@ -692,27 +709,28 @@ def handle_message(db: Session, session: ent.ChatSession, message: str) -> tuple
                 reply = f"Consultation fees:\n{lines}\n\nOther services:\n{svc_lines}\n\nAll-inclusive, pay at the clinic or via the demo payment screen."
                 cards, quick = [], ["Book appointment", "Menu"]
             elif intent == "human":
-                clinic.log_notification(
-                    db, None, "handoff",
-                    f"Patient requested human assistance from chat session {session.id[:8]}. "
-                    f"Front desk callback queued (simulated).",
-                    status="preview - front desk alert (demo)",
+                clinic.create_handoff(
+                    db, session_id=session.id, message=raw, kind="requested",
+                    patient_name=session.patient_name, phone=session.phone,
                 )
-                db.commit()
                 reply = (
-                    "Of course - connecting you to the NovaCare front desk.\n\n"
-                    f"Desk hours: {FRONT_DESK_HOURS}\nPhone: {CLINIC_PHONE}\n"
-                    "(Demo: this handoff is simulated and logged for the clinic team.)"
+                    "Of course - I've added your request to the NovaCare front-desk queue.\n\n"
+                    f"The desk is staffed {FRONT_DESK_HOURS}; a team member will follow up "
+                    f"during those hours. For anything urgent, please call {CLINIC_PHONE}.\n"
+                    "(Demo: the request is stored in the dashboard - no real message is sent.)"
                 )
-                cards = [{"type": "handoff", "payload": {"phone": CLINIC_PHONE, "hours": FRONT_DESK_HOURS, "address": CLINIC_ADDRESS}}]
+                cards = [{"type": "handoff", "payload": {"phone": CLINIC_PHONE, "hours": FRONT_DESK_HOURS,
+                                                         "address": CLINIC_ADDRESS, "queued": True}}]
                 quick = ["Book appointment", "Menu"]
             else:
-                reply, cards, quick = _answer_faq(db, low)
+                reply, cards, quick = _answer_faq(db, session, raw, low)
     except ClinicError as exc:
         state.setdefault("data", {})
         reply, cards, quick = exc.detail, [], MENU_QUICK
 
-    # persist state + any identity learned
+    # persist state + any identity learned (so later handoffs tell staff who is asking)
+    session.patient_name = state.get("patient_name") or session.patient_name
+    session.phone = state.get("phone") or session.phone
     session.state = json.dumps(state)
     db.add(session)
     db.commit()

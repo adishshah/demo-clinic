@@ -18,6 +18,21 @@ export class ApiError extends Error {
 
 type JsonBody = unknown;
 
+/** Best human-readable message from a failed request (FastAPI `detail` string or validation list). */
+export function errorMessage(err: unknown, fallback = "Something went wrong"): string {
+  if (err instanceof ApiError) {
+    const detail = (err.body as { detail?: unknown } | null)?.detail;
+    if (typeof detail === "string") return detail;
+    if (Array.isArray(detail) && detail.length > 0) {
+      const first = detail[0] as { msg?: string; loc?: unknown[] };
+      const field = Array.isArray(first.loc) ? String(first.loc[first.loc.length - 1]) : "";
+      return first.msg ? (field ? `${field}: ${first.msg}` : first.msg) : fallback;
+    }
+    return fallback;
+  }
+  return "Backend unreachable - please try again shortly.";
+}
+
 // Cookie-session auth needs nothing here: the cookie rides same-origin fetches. Token sign-in
 // (Clerk) registers getToken via configureAuthSession (lib/session) or setAuthTokenGetter.
 export type TokenGetter = () => Promise<string | null | undefined>;

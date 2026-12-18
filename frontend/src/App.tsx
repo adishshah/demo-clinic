@@ -9,6 +9,8 @@ import AdminPatients from "@/pages/admin/Patients";
 import AdminDoctors from "@/pages/admin/Doctors";
 import AdminPayments from "@/pages/admin/Payments";
 import AdminNotifications from "@/pages/admin/Notifications";
+import AdminFaqs from "@/pages/admin/Faqs";
+import AdminEnquiries from "@/pages/admin/Enquiries";
 import { ProtectedAdmin } from "@/components/admin/ProtectedAdmin";
 
 // One <Route> per page in src/pages; BrowserRouter already wraps this in main.tsx.
@@ -26,6 +28,8 @@ export default function App() {
           <Route path="doctors" element={<AdminDoctors />} />
           <Route path="payments" element={<AdminPayments />} />
           <Route path="notifications" element={<AdminNotifications />} />
+          <Route path="faqs" element={<AdminFaqs />} />
+          <Route path="enquiries" element={<AdminEnquiries />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

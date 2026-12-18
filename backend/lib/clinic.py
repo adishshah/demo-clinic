@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from lib.dates import today_iso
@@ -102,7 +103,7 @@ def next_available_dates(db: Session, doctor: ent.Doctor, days: int = 7) -> list
 
 
 # ----------------------------------------------------------------- reference
-def _unique_ref(db: Session, prefix: str, length: int = 6) -> str:
+def unique_booking_ref(db: Session, prefix: str = "NC-", length: int = 6) -> str:
     alphabet = string.ascii_uppercase + string.digits
     for _ in range(50):
         ref = prefix + "".join(random.choices(alphabet, k=length))
@@ -113,7 +114,7 @@ def _unique_ref(db: Session, prefix: str, length: int = 6) -> str:
     raise ClinicError(500, "could not allocate a booking reference")
 
 
-def _unique_payment_ref(db: Session) -> str:
+def unique_payment_ref(db: Session) -> str:
     for _ in range(50):
         ref = "CF-DEMO-" + "".join(random.choices(string.digits + string.ascii_uppercase, k=6))
         if not db.scalars(select(ent.Payment.id).where(ent.Payment.reference == ref)).first():
@@ -144,6 +145,19 @@ def log_notification(
 
 def log_event(db: Session, appt: ent.Appointment, event: str, detail: str = "") -> None:
     db.add(ent.AppointmentEvent(appointment_id=appt.id, event=event, detail=detail))
+
+
+def _commit_slot(db: Session, doctor: ent.Doctor, date: str, time: str) -> None:
+    """Commit a change that claims a slot. The partial unique index `uq_active_slot` is the
+    final guard against two simultaneous requests both passing the availability check -
+    the loser gets a clean 409 instead of a 500."""
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise ClinicError(
+            409, f"{human_time(time)} on {human_date(date)} was just taken. Pick another slot."
+        )
 
 
 def human_time(t: str) -> str:
@@ -244,7 +258,7 @@ def book_appointment(
             fee = svc.price
 
     appt = ent.Appointment(
-        booking_ref=_unique_ref(db, "NC-"),
+        booking_ref=unique_booking_ref(db),
         patient_id=patient.id,
         doctor_id=doctor.id,
         date=date,
@@ -260,7 +274,7 @@ def book_appointment(
         ent.Payment(
             appointment_id=appt.id,
             amount=fee,
-            reference=_unique_payment_ref(db),
+            reference=unique_payment_ref(db),
             status="pending",
         )
     )
@@ -274,7 +288,7 @@ def book_appointment(
         f"Consultation fee Rs.{fee:.0f} (pay at clinic or via the demo payment screen). "
         "Please arrive 10 minutes early. - NovaCare desk",
     )
-    db.commit()
+    _commit_slot(db, doctor, date, time)
     db.refresh(appt)
     return appt
 
@@ -333,7 +347,7 @@ def reschedule_appointment(db: Session, ref: str, date: str, time: str) -> ent.A
         f"RESCHEDULED from {old} to {human_date(date)} at {human_time(time)} "
         f"(Booking ID: {appt.booking_ref}). - NovaCare desk",
     )
-    db.commit()
+    _commit_slot(db, doctor, date, time)
     db.refresh(appt)
     return appt
 
@@ -345,7 +359,7 @@ def ensure_pending_payment(db: Session, appt: ent.Appointment) -> ent.Payment:
         pay = ent.Payment(
             appointment_id=appt.id,
             amount=appt.fee,
-            reference=_unique_payment_ref(db),
+            reference=unique_payment_ref(db),
             status="pending",
         )
         db.add(pay)
@@ -357,6 +371,8 @@ def ensure_pending_payment(db: Session, appt: ent.Appointment) -> ent.Payment:
 def simulate_payment_success(db: Session, ref: str) -> ent.Payment:
     """Demo action: flips a pending payment to paid. Clearly labelled as simulated in the UI."""
     appt = get_appointment_by_ref(db, ref)
+    if appt.status == "cancelled":
+        raise ClinicError(400, f"Booking {appt.booking_ref} is cancelled - there is nothing to pay.")
     pay = ensure_pending_payment(db, appt)
     if pay.status == "paid":
         return pay
@@ -390,12 +406,74 @@ def set_appointment_status(db: Session, appt: ent.Appointment, status: str) -> e
         return appt
     if status == "cancelled":
         return cancel_appointment(db, appt.booking_ref, reason="Updated by front desk")
+    if appt.status == "completed" and status == "confirmed":
+        raise ClinicError(400, f"Booking {appt.booking_ref} is completed and cannot be re-confirmed.")
+    if appt.status == "cancelled":
+        # Re-activating: the slot may have been re-booked (or the past) since the cancellation.
+        validate_date(appt.date)
+        free = {s["time"] for s in slot_map(db, appt.doctor, appt.date) if s["available"]}
+        if appt.time not in free:
+            raise ClinicError(409, f"{human_time(appt.time)} on {human_date(appt.date)} is no longer free, "
+                                   "so this cancelled booking cannot be re-confirmed. Make a new booking.")
     appt.status = status
     log_event(db, appt, status, f"Status set to {status} by front desk")
-    db.commit()
+    _commit_slot(db, appt.doctor, appt.date, appt.time)
     db.refresh(appt)
     return appt
 
 
 def tomorrow_iso() -> str:
     return (datetime.strptime(today(), "%Y-%m-%d") + timedelta(days=1)).strftime("%Y-%m-%d")
+
+
+# ------------------------------------------------------------------ handoff
+def create_handoff(
+    db: Session, *, session_id: str, message: str, kind: str = "requested",
+    patient_name: str | None = None, phone: str | None = None,
+) -> ent.HandoffRequest:
+    """Queue a message for the front desk. One OPEN request per chat session: a repeat
+    ask updates the existing request instead of flooding the staff queue."""
+    existing = db.scalars(
+        select(ent.HandoffRequest).where(
+            ent.HandoffRequest.session_id == session_id, ent.HandoffRequest.status == "open"
+        )
+    ).first()
+    message = message.strip()[:1000]
+    if existing:
+        if kind == "requested":          # an explicit ask outranks an unanswered question
+            existing.kind = "requested"
+        if message and message not in existing.message:
+            existing.message = (existing.message + "\n---\n" + message)[:1000]
+        existing.patient_name = existing.patient_name or patient_name
+        existing.phone = existing.phone or phone
+        db.commit()
+        return existing
+    row = ent.HandoffRequest(
+        session_id=session_id, message=message, kind=kind, patient_name=patient_name, phone=phone,
+    )
+    db.add(row)
+    db.add(ent.Notification(
+        appointment_id=None, patient_name=patient_name or "Chat visitor", phone=phone or "-",
+        type="handoff",
+        message=("Patient asked for a person: " if kind == "requested" else "Unanswered question queued for staff: ")
+        + (message[:200] or "(no text)"),
+        channel="Front desk queue (internal)", status="open - awaiting staff",
+    ))
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def resolve_handoff(db: Session, handoff_id: str, staff_email: str, note: str = "") -> ent.HandoffRequest:
+    row = db.get(ent.HandoffRequest, handoff_id)
+    if not row:
+        raise ClinicError(404, "Enquiry not found.")
+    if row.status == "resolved":
+        raise ClinicError(400, "This enquiry is already resolved.")
+    row.status = "resolved"
+    row.resolution_note = note.strip()[:500]
+    row.resolved_by = staff_email
+    row.resolved_at = utc_now_db()
+    db.commit()
+    db.refresh(row)
+    return row

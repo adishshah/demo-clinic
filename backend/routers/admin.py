@@ -10,10 +10,14 @@ from lib.clinic import ClinicError
 from lib.database import get_db
 from models import entities as ent
 from models.schemas import (
+    AdminFaqOut,
     AppointmentOut,
     DoctorCreate,
     DoctorOut,
     DoctorUpdate,
+    FaqIn,
+    HandoffOut,
+    HandoffResolve,
     NotificationOut,
     PatientRow,
     ReminderDraft,
@@ -42,7 +46,12 @@ def stats(db: Session = Depends(get_db)):
             ent.Appointment.date == today, ent.Appointment.status != "cancelled"
         )
     ) or 0
-    pending = db.scalars(select(ent.Payment).where(ent.Payment.status == "pending")).all()
+    # A cancelled booking owes nothing, so it must not inflate "pending payments".
+    pending = db.scalars(
+        select(ent.Payment).join(ent.Appointment).where(
+            ent.Payment.status == "pending", ent.Appointment.status != "cancelled"
+        )
+    ).all()
     collected = db.scalar(
         select(func.coalesce(func.sum(ent.Payment.amount), 0.0)).where(ent.Payment.status == "paid")
     ) or 0.0
@@ -77,6 +86,9 @@ def stats(db: Session = Depends(get_db)):
         completed_appointments=completed,
         pending_payments=len(pending),
         pending_amount=sum(p.amount for p in pending),
+        open_handoffs=db.scalar(
+            select(func.count()).select_from(ent.HandoffRequest).where(ent.HandoffRequest.status == "open")
+        ) or 0,
         collected_amount=float(collected),
         patients=db.scalar(select(func.count()).select_from(ent.Patient)) or 0,
         active_doctors=db.scalar(select(func.count()).select_from(ent.Doctor).where(ent.Doctor.is_active.is_(True))) or 0,
@@ -201,6 +213,69 @@ def reminder_previews(db: Session = Depends(get_db)):
             phone=appt.patient.phone, date=appt.date, time=appt.time, message=message,
         ))
     return drafts
+
+
+# ---------------------------------------------------------------- FAQs
+def _faq_clean(body: FaqIn) -> dict:
+    kws = ",".join(k.strip().lower() for k in body.keywords.split(",") if k.strip())
+    return {"question": body.question.strip(), "answer": body.answer.strip(),
+            "keywords": kws, "category": body.category.strip().lower()}
+
+
+@router.get("/faqs", response_model=list[AdminFaqOut])
+def admin_faqs(db: Session = Depends(get_db)):
+    return list(db.scalars(select(ent.Faq).order_by(ent.Faq.category, ent.Faq.question)))
+
+
+@router.post("/faqs", response_model=AdminFaqOut, status_code=201)
+def create_faq(body: FaqIn, db: Session = Depends(get_db)):
+    row = ent.Faq(**_faq_clean(body))
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+@router.put("/faqs/{faq_id}", response_model=AdminFaqOut)
+def update_faq(faq_id: str, body: FaqIn, db: Session = Depends(get_db)):
+    row = db.get(ent.Faq, faq_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="FAQ not found.")
+    for k, v in _faq_clean(body).items():
+        setattr(row, k, v)
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+@router.delete("/faqs/{faq_id}")
+def delete_faq(faq_id: str, db: Session = Depends(get_db)):
+    row = db.get(ent.Faq, faq_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="FAQ not found.")
+    db.delete(row)
+    db.commit()
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- human handoff
+@router.get("/handoffs", response_model=list[HandoffOut])
+def handoffs(status: str | None = None, db: Session = Depends(get_db)):
+    stmt = select(ent.HandoffRequest).order_by(ent.HandoffRequest.created_at.desc())
+    if status and status != "all":
+        stmt = stmt.where(ent.HandoffRequest.status == status)
+    return list(db.scalars(stmt))
+
+
+@router.post("/handoffs/{handoff_id}/resolve", response_model=HandoffOut)
+def resolve_handoff(
+    handoff_id: str, body: HandoffResolve,
+    user: ent.AdminUser = Depends(current_admin), db: Session = Depends(get_db),
+):
+    try:
+        return cl.resolve_handoff(db, handoff_id, user.email, body.note)
+    except ClinicError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
 
 
 # ---------------------------------------------------------------- demo reset
