@@ -1,0 +1,216 @@
+{
+  "project_name": "ClinicFlow – AI-Powered Clinic Automation",
+  "archetype": "Modern Healthcare SaaS & WhatsApp Hybrid",
+  "theme": "Light mode primary with crisp slate/navy structural frames and precision cyan accents",
+  "colors": {
+    "surfaces": [
+      {
+        "name": "page_dashboard",
+        "kind": "solid",
+        "bg": "#F8FAFC",
+        "on_bg": "#0F172A",
+        "on_bg_muted": "#64748B",
+        "roles": {
+          "link": "#0284C7",
+          "error": "#DC2626",
+          "success": "#16A34A",
+          "warning": "#D97706"
+        }
+      },
+      {
+        "name": "panel_card",
+        "kind": "solid",
+        "bg": "#FFFFFF",
+        "on_bg": "#0F172A",
+        "on_bg_muted": "#475569",
+        "roles": {
+          "border": "#E2E8F0",
+          "badge_neutral_bg": "#F1F5F9",
+          "badge_neutral_text": "#334155"
+        }
+      },
+      {
+        "name": "sidebar_dark_navy",
+        "kind": "solid",
+        "bg": "#0B192C",
+        "on_bg": "#F8FAFC",
+        "on_bg_muted": "#94A3B8",
+        "roles": {
+          "active_nav_bg": "#1E293B",
+          "active_nav_text": "#38BDF8",
+          "hover_nav_bg": "#132338",
+          "hover_nav_text": "#FFFFFF",
+          "border": "#1E293B"
+        }
+      },
+      {
+        "name": "whatsapp_chat_bg",
+        "kind": "solid",
+        "bg": "#EFEAE2",
+        "on_bg": "#111B21",
+        "on_bg_muted": "#667781",
+        "roles": {
+          "incoming_bubble_bg": "#FFFFFF",
+          "incoming_bubble_text": "#111B21",
+          "incoming_bubble_time": "#667781",
+          "outgoing_bubble_bg": "#D9FDD3",
+          "outgoing_bubble_text": "#111B21",
+          "outgoing_bubble_time": "#667781",
+          "interactive_btn_bg": "#FFFFFF",
+          "interactive_btn_text": "#008069",
+          "interactive_btn_border": "#E9EDEF"
+        }
+      },
+      {
+        "name": "whatsapp_header_emerald",
+        "kind": "solid",
+        "bg": "#008069",
+        "on_bg": "#FFFFFF",
+        "on_bg_muted": "#D1E7DD",
+        "roles": {
+          "status_dot": "#25D366"
+        }
+      },
+      {
+        "name": "demo_notice_banner",
+        "kind": "solid",
+        "bg": "#FEF3C7",
+        "on_bg": "#78350F",
+        "on_bg_muted": "#92400E",
+        "roles": {
+          "border": "#FDE68A",
+          "badge_bg": "#F59E0B",
+          "badge_text": "#FFFFFF"
+        }
+      },
+      {
+        "name": "kpi_cyan_pill",
+        "kind": "solid",
+        "bg": "#E0F2FE",
+        "on_bg": "#0369A1",
+        "on_bg_muted": "#0284C7"
+      },
+      {
+        "name": "kpi_emerald_pill",
+        "kind": "solid",
+        "bg": "#DCFCE7",
+        "on_bg": "#15803D",
+        "on_bg_muted": "#16A34A"
+      },
+      {
+        "name": "kpi_amber_pill",
+        "kind": "solid",
+        "bg": "#FEF3C7",
+        "on_bg": "#B45309",
+        "on_bg_muted": "#D97706"
+      },
+      {
+        "name": "kpi_rose_pill",
+        "kind": "solid",
+        "bg": "#FFE4E6",
+        "on_bg": "#BE123C",
+        "on_bg_muted": "#E11D48"
+      }
+    ],
+    "accent": "#0284C7",
+    "on_accent": "#FFFFFF",
+    "secondary_accent": "#008069",
+    "on_secondary_accent": "#FFFFFF"
+  },
+  "typography": {
+    "font_family_heading": "'Plus Jakarta Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    "font_family_body": "'Plus Jakarta Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    "font_family_mono": "'JetBrains Mono Variable', monospace",
+    "scale_px": {
+      "display": 48,
+      "h1": 36,
+      "h2": 28,
+      "h3": 20,
+      "body": 16,
+      "caption": 14
+    },
+    "rules": {
+      "headings": "font-semibold tracking-tight text-slate-900",
+      "labels": "text-xs font-semibold uppercase tracking-wider text-slate-500",
+      "numbers_stats": "font-bold tracking-tight text-slate-900 font-mono-tabular",
+      "chat_bubbles": "text-sm leading-relaxed"
+    }
+  },
+  "entry_surfaces": {
+    "/": "split dual-mode hub — CengenAI NovaCare command center on left/top tabs, embedded live WhatsApp conversational patient simulator on right panel",
+    "/patient": "full-screen WhatsApp Web simulated patient interface with contact sidebar, chat stream, quick action pills, and simulated UPI/Card payment modal",
+    "/admin": "high-density SaaS clinic management dashboard — summary metrics, live appointment queue, patient medical records, doctor rosters, fee tables, and real-time sync notification badge",
+    "/admin/doctors": "clinical doctor management grid — doctor profiles, weekly schedules, consultation slots, specialty filters, and availability toggles",
+    "/admin/appointments": "master appointments data table — status filters (Confirmed, Pending, Rescheduled, Cancelled), patient search, date picker, live status changer",
+    "/admin/notifications": "automated WhatsApp message dispatch audit log — notification delivery statuses, trigger reasons, and simulated retry"
+  },
+  "image_urls": {
+    "doctors": [
+      {
+        "image_url": "https://images.unsplash.com/photo-1758691463582-11aea602cd4a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzV8MHwxfHNlYXJjaHw0fHxkb2N0b3IlMjBtZWRpY2FsJTIwY2xpbmljJTIwcG9ydHJhaXR8ZW58MHx8fHwxNzk3NTY0OTUxfDA&ixlib=rb-4.1.0&q=85",
+        "description": "Dr. Rajesh Sharma, MD (General Physician & Family Medicine - 14 yrs exp)",
+        "doctor_name": "Dr. Rajesh Sharma",
+        "specialty": "Senior General Physician",
+        "consultation_fee": "₹600"
+      },
+      {
+        "image_url": "https://images.unsplash.com/photo-1659353888906-adb3e0041693?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzV8MHwxfHNlYXJjaHwyfHxkb2N0b3IlMjBtZWRpY2FsJTIwY2xpbmljJTIwcG9ydHJhaXR8ZW58MHx8fHwxNzk3NTY0OTUxfDA&ixlib=rb-4.1.0&q=85",
+        "description": "Dr. Priya Deshmukh, MD (Consultant Pediatrician & Child Health - 9 yrs exp)",
+        "doctor_name": "Dr. Priya Deshmukh",
+        "specialty": "Consultant Pediatrician",
+        "consultation_fee": "₹750"
+      },
+      {
+        "image_url": "https://images.unsplash.com/photo-1637059824899-a441006a6875?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzV8MHwxfHNlYXJjaHwzfHxkb2N0b3IlMjBtZWRpY2FsJTIwY2xpbmljJTIwcG9ydHJhaXR8ZW58MHx8fHwxNzk3NTY0OTUxfDA&ixlib=rb-4.1.0&q=85",
+        "description": "Dr. Amit Verma, MS (Orthopedic & Joint Care Specialist - 12 yrs exp)",
+        "doctor_name": "Dr. Amit Verma",
+        "specialty": "Orthopedic Surgeon",
+        "consultation_fee": "₹900"
+      },
+      {
+        "image_url": "https://images.pexels.com/photos/32115905/pexels-photo-32115905.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "Dr. Ananya Roy, MD (Consultant Dermatologist & Cosmetologist - 8 yrs exp)",
+        "doctor_name": "Dr. Ananya Roy",
+        "specialty": "Dermatologist & Skin Care",
+        "consultation_fee": "₹800"
+      }
+    ],
+    "clinic_facility": [
+      {
+        "image_url": "https://images.pexels.com/photos/7108324/pexels-photo-7108324.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "NovaCare Family Clinic Front Reception & Consultation Wing"
+      },
+      {
+        "image_url": "https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzNzl8MHwxfHNlYXJjaHwyfHxtb2Rlcm4lMjBjbGluaWMlMjByZWNlcHRpb24lMjBpbnRlcmlvcnxlbnwwfHx8fDE3OTc1NjQ5NTF8MA&ixlib=rb-4.1.0&q=85",
+        "description": "NovaCare Modern Diagnostics & Waiting Lounge"
+      }
+    ]
+  },
+  "layout_and_grids": {
+    "dual_view_mode": "Split screen option: Side-by-side or Tabbed switch between (1) Patient WhatsApp View and (2) Admin Clinic SaaS Dashboard to showcase real-time multi-agent sync live.",
+    "admin_dashboard_grid": "Top bar (Clinic status + live sync badge + quick demo trigger) -> Metric KPI Row (4 stat cards with sparklines/pills) -> 2-Column Split: Left 8-col Appointments Queue & Filterable Table, Right 4-col Doctor Availability & Recent Automated Notifications",
+    "whatsapp_chat_layout": "Strict 100dvh flex column inside phone/web frame: Emerald header (#008069) with clinic avatar & verified badge -> Scrollable chat timeline with doodle background pattern (#EFEAE2) -> Quick suggested reply chips -> Message input pill + Send button",
+    "tables_and_lists": "Data density mode: 48px row height, sticky header with border-b, hover:bg-slate-50/80, status pills with dot indicators, quick action buttons (Reschedule, Cancel, Confirm Payment)"
+  },
+  "motion_and_interactions": {
+    "chat_message_entry": "motion.div with opacity 0 -> 1 and translateY 6px -> 0px, duration 0.25s ease-out",
+    "typing_indicator": "3 bouncing dots with staggered animation delay (0ms, 150ms, 300ms)",
+    "kpi_countup": "Instant transition with clear visual highlight when appointment is booked in chat and reflected in dashboard",
+    "toast_notifications": "Sonner toast in bottom-right: 'New Booking from WhatsApp: Anita Rao - Today 4:30 PM'",
+    "simulated_tag_styling": "Clear glowing demo badge 'DEMO SIMULATION — ZERO MONETARY TRANSACTION' to satisfy client presentation requirements"
+  },
+  "accessibility": {
+    "color_contrast": "All text tokens meet APCA / WCAG AA 4.5:1 against respective panel, sidebar, and bubble backgrounds",
+    "touch_targets": "Minimum 44px on all action buttons and interactive chat quick-reply pills",
+    "data_testid_required": "All interactive elements, input boxes, send buttons, doctor cards, appointment rows, and status badges MUST include semantic data-testid attributes"
+  },
+  "instructions_to_main_agent": [
+    "1. Shared Database & Real-Time Sync: Use MongoDB collection 'appointments', 'doctors', 'patients', 'notifications', 'faqs'. Any appointment booked/cancelled/rescheduled via WhatsApp Chatbot MUST immediately update the Admin Dashboard via React Query invalidation or polling.",
+    "2. WhatsApp AI Chatbot Capabilities: Implement an interactive stateful rule + smart intent bot for NovaCare Clinic that supports: (a) Book Appointment (Select Doctor -> Select Date/Slot -> Enter Name/Phone -> Receive Instant Confirmation & Simulated UPI QR), (b) Reschedule Appointment by Ref ID, (c) Cancel Appointment, (d) Check Doctor Availability & Consultation Fees (₹600 - ₹900), (e) Clinic FAQs (timings, parking, lab tests, insurance), (f) Human Front-Desk Handoff ('Connecting you to NovaCare Desk...').",
+    "3. Simulated Payment Flow: Display a modal or chat card showing simulated UPI QR Code / Netbanking with 'DEMO - NO REAL PAYMENT' badge and a one-click 'Simulate Successful Payment' button which updates payment status from 'Pending' to 'Paid' and triggers WhatsApp confirmation message.",
+    "4. Admin Dashboard Key Screens: (a) Overview with KPI summary cards & Live Activity feed, (b) Appointments Table with filters (Status, Doctor, Date Range) + search, (c) Doctors Roster with schedule toggles, (d) Patient Records directory, (e) WhatsApp Notification Audit Log.",
+    "5. Demo Mode Switcher: Include a sticky header banner with a toggle 'Split View' | 'Patient Chat Only' | 'Admin SaaS Only' so CengenAI can present either standalone or side-by-side during sales demos.",
+    "6. Locality Conventions: Default to Indian healthcare conventions (INR ₹ currency, +91 phone formats, DD/MM/YYYY dates, familiar clinic specialties).",
+    "7. Data Test IDs: Add data-testid to major buttons e.g., data-testid='chat-send-btn', data-testid='chat-input', data-testid='quick-reply-book', data-testid='admin-tab-appointments', data-testid='doctor-card-dr-rajesh-sharma', data-testid='status-filter-select'."
+  ]
+}
