@@ -27,6 +27,12 @@ const WELCOME_QUICK = ["Book appointment", "Doctor availability", "Consultation 
 
 const SESSION_KEY = "clinicflow_session_id";
 
+// crypto.randomUUID only exists on https/localhost; a clinic tablet on http://192.168.x.x needs a fallback.
+function newSessionId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  return "s-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
+}
+
 let nextId = 1;
 
 export default function ChatWindow({ className }: { className?: string }) {
@@ -39,7 +45,7 @@ export default function ChatWindow({ className }: { className?: string }) {
       /* storage blocked: fall through to an in-memory session */
     }
     if (!sid) {
-      sid = crypto.randomUUID();
+      sid = newSessionId();
       try {
         window.localStorage.setItem(SESSION_KEY, sid);
       } catch {
@@ -103,7 +109,7 @@ export default function ChatWindow({ className }: { className?: string }) {
 
   // Fresh conversation: a new server-side session (old flow state is abandoned) and a clean timeline.
   function resetConversation() {
-    const sid = crypto.randomUUID();
+    const sid = newSessionId();
     try {
       window.localStorage.setItem(SESSION_KEY, sid);
     } catch {
